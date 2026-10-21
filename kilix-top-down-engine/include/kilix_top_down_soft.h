@@ -163,6 +163,15 @@ void ki_td_soft_rgba_pixel_art(ki_td_soft_renderer *renderer,
                                const ki_td_view *view, float x, float y,
                                const ki_td_rgba8 *image, float alpha);
 
+/* Destination-sampled nearest-neighbor drawing at any finite view scale.
+ * Each covered pixel is blended once; opaque sprites stay opaque at
+ * fractional scales. Unlike the legacy coverage renderer, all authored alpha
+ * values are honored. Uses bounded stack scratch and no allocation. */
+void ki_td_soft_rgba_nearest(ki_td_soft_renderer *renderer,
+                            const ki_td_view *view, float x, float y,
+                            const ki_td_rgba8 *image, int width, int height,
+                            float alpha);
+
 void ki_td_soft_nine_slice(ki_td_soft_renderer *renderer,
                            const ki_td_view *view, float x, float y,
                            int width, int height,

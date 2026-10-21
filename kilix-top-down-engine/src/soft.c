@@ -1175,3 +1175,59 @@ void ki_td_soft_sprite_layers(ki_td_soft_renderer *renderer,
                                       command->image, command->alpha);
     }
 }
+
+/* Nearest-neighbor sampling must iterate output pixels, not paint fractional
+ * source rectangles: those overlap and make opaque art look like a mesh. */
+void ki_td_soft_rgba_nearest(ki_td_soft_renderer *renderer,
+                            const ki_td_view *view, float x, float y,
+                            const ki_td_rgba8 *image, int width, int height,
+                            float alpha)
+{
+    enum { CHUNK = 2048 };
+    int columns[CHUNK];
+    int ox, oy, right, bottom;
+    float opacity;
+    if (!renderer_is_ready(renderer) || !ki_td_rgba8_is_valid(image) ||
+        width <= 0 || height <= 0 || !normalized_alpha(alpha, &opacity) ||
+        !ki_td_internal_screen_x(view, x, &ox) ||
+        !ki_td_internal_screen_y(view, y, &oy) ||
+        !ki_td_internal_screen_x(view, x + (float)width, &right) ||
+        !ki_td_internal_screen_y(view, y + (float)height, &bottom)) return;
+    sr_canvas *canvas = &renderer->canvas;
+    int left = ox < canvas->clip_x0 ? canvas->clip_x0 : ox;
+    int top = oy < canvas->clip_y0 ? canvas->clip_y0 : oy;
+    if (right > canvas->clip_x1) right = canvas->clip_x1;
+    if (bottom > canvas->clip_y1) bottom = canvas->clip_y1;
+    if (right <= left || bottom <= top) return;
+    for (int start = left; start < right;) {
+        int count = right - start > CHUNK ? CHUNK : right - start;
+        for (int i = 0; i < count; ++i) {
+            double logical = floor(((double)start + i - ox) / view->scale);
+            if (logical >= width) logical = width - 1;
+            columns[i] = (int)(logical * image->width / width);
+        }
+        for (int py = top; py < bottom; ++py) {
+            double logical = floor(((double)py - oy) / view->scale);
+            if (logical >= height) logical = height - 1;
+            int sy = (int)(logical * image->height / height);
+            const uint8_t *row = image->pixels + (size_t)sy * image->stride;
+            uint32_t *out = canvas->px + (size_t)py * (size_t)canvas->w + (size_t)start;
+            for (int i = 0; i < count; ++i) {
+                const uint8_t *pixel = row + (size_t)columns[i] * 4u;
+                if (pixel[3] == 0u) continue;
+                uint32_t rgb = UINT32_C(0xff000000) | (uint32_t)pixel[0] << 16 |
+                    (uint32_t)pixel[1] << 8 | pixel[2];
+                if (pixel[3] == 255u && opacity == 1.0f) out[i] = rgb;
+                else {
+                    unsigned int a = (unsigned int)(opacity * ((float)pixel[3] / 255.0f) * 256.0f + 0.5f);
+                    uint32_t mask = UINT32_C(0x00ff00ff);
+                    uint32_t inv = 256u - a;
+                    uint32_t rb = ((rgb & mask) * a + (out[i] & mask) * inv) >> 8;
+                    uint32_t ag = (((rgb >> 8) & mask) * a + ((out[i] >> 8) & mask) * inv) >> 8;
+                    out[i] = (rb & mask) | ((ag & mask) << 8);
+                }
+            }
+        }
+        start += count;
+    }
+}

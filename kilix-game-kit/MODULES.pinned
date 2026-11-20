@@ -1,0 +1,10 @@
+# Commits of the kilix-modules trees this kit builds when that workspace
+# is present. Vendored third_party remains the fallback for a clone that
+# has no module tree. One commit of each module is the copy every game
+# builds. Recorded 2026-11-19 from kilix-modules.
+soft-raster 2c3a1008b82456a6d96c1c65557e4e396ffcb61c
+pcm-mixer 0f391617a1363bc15c347abedfad19a18745240a
+kilix-state 35f742d6cf2f7635b43157fcf6f2e0264bf0d761
+kitty-terminal-session b6b4e1e4b6933d60bfc919a90d8e1f6f86b20e77
+kitty-framebuffer 43277b4339133c473763fad28ef6057f2819fb9a
+kitty-input 0f009064f3f32c7ea972a3d90de1522eda409e89

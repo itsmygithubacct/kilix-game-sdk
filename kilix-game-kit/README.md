@@ -20,6 +20,14 @@ stable render suites, canonical PPM output, byte matching, hashes, and
 tolerance-aware RGBA diffs. Game-specific rules, controls, art, simulation,
 cue meaning, and music-scene meaning stay in each game.
 
+When `KILIX_MODULES` (default `$(HOME)/gpu_terminal/kilix-modules`) contains
+soft-raster, kitty-terminal-session, kitty-framebuffer, kitty-input,
+pcm-mixer, and kilix-state, the kit compiles those checkouts. The keyboard
+helper stays the `kitty_keyboard` tree inside kitty-input. `MODULES.pinned`
+records the module commits. A clone with no module tree compiles the
+vendored `third_party` copies, and those Git links remain that fallback's
+lock.
+
 The recursively pinned state library also exposes bounded little-endian
 payload readers/writers and migration dispatch through
 `kilix_state_codec.h`. Games retain their schemas and migration logic while

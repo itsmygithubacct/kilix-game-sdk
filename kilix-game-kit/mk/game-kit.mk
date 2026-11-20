@@ -11,13 +11,10 @@ KILIX_GAME_KIT_LIB := $(KILIX_GAME_KIT_BUILD_DIR)/libkilix-game-kit.a
 
 # Compatibility path names let existing game Makefiles collapse their vendor
 # object rules incrementally while keeping asset-validation dependencies.
-KITTY_TERMINAL_SESSION_DIR ?= $(KILIX_GAME_KIT_ROOT)/third_party/kitty-terminal-session
-KITTY_FRAMEBUFFER_DIR ?= $(KITTY_TERMINAL_SESSION_DIR)/third_party/kitty-framebuffer
-KITTY_INPUT_DIR ?= $(KITTY_TERMINAL_SESSION_DIR)/third_party/kitty-input
-KITTY_KEYBOARD_DIR ?= $(KITTY_INPUT_DIR)/third_party/kitty_keyboard
-SOFT_RASTER_DIR ?= $(KILIX_GAME_KIT_ROOT)/third_party/soft-raster
-PCM_MIXER_DIR ?= $(KILIX_GAME_KIT_ROOT)/third_party/pcm-mixer
-KILIX_STATE_DIR ?= $(KILIX_GAME_KIT_ROOT)/third_party/kilix-state
+# The same selection the kit Makefile uses: kilix-modules when present,
+# otherwise the vendored third_party tree.
+KIT_VENDOR := $(KILIX_GAME_KIT_ROOT)/third_party
+include $(KILIX_GAME_KIT_ROOT)/mk/module-dirs.mk
 
 KILIX_GAME_KIT_CPPFLAGS := \
 	-D_POSIX_C_SOURCE=200809L \
@@ -58,7 +55,15 @@ KILIX_GAME_KIT_BUILD_INPUTS := \
 
 $(KILIX_GAME_KIT_LIB): $(KILIX_GAME_KIT_BUILD_INPUTS)
 	$(MAKE) -C $(KILIX_GAME_KIT_ROOT) \
-		BUILD_DIR=$(KILIX_GAME_KIT_BUILD_DIR) $(KILIX_GAME_KIT_LIB)
+		BUILD_DIR=$(KILIX_GAME_KIT_BUILD_DIR) \
+		KITTY_TERMINAL_SESSION_DIR='$(KITTY_TERMINAL_SESSION_DIR)' \
+		KITTY_FRAMEBUFFER_DIR='$(KITTY_FRAMEBUFFER_DIR)' \
+		KITTY_INPUT_DIR='$(KITTY_INPUT_DIR)' \
+		KITTY_KEYBOARD_DIR='$(KITTY_KEYBOARD_DIR)' \
+		SOFT_RASTER_DIR='$(SOFT_RASTER_DIR)' \
+		PCM_MIXER_DIR='$(PCM_MIXER_DIR)' \
+		KILIX_STATE_DIR='$(KILIX_STATE_DIR)' \
+		$(KILIX_GAME_KIT_LIB)
 
 # An included fragment must not become the consumer's implicit default goal.
 # If no target existed before this include, clear the archive rule selected by

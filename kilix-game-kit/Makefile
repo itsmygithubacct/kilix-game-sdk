@@ -8,13 +8,8 @@ CXX ?= c++
 AR ?= ar
 INSTALL ?= install
 
-KITTY_TERMINAL_SESSION_DIR ?= third_party/kitty-terminal-session
-KITTY_FRAMEBUFFER_DIR ?= $(KITTY_TERMINAL_SESSION_DIR)/third_party/kitty-framebuffer
-KITTY_INPUT_DIR ?= $(KITTY_TERMINAL_SESSION_DIR)/third_party/kitty-input
-KITTY_KEYBOARD_DIR ?= $(KITTY_INPUT_DIR)/third_party/kitty_keyboard
-SOFT_RASTER_DIR ?= third_party/soft-raster
-PCM_MIXER_DIR ?= third_party/pcm-mixer
-KILIX_STATE_DIR ?= third_party/kilix-state
+KIT_VENDOR ?= third_party
+include mk/module-dirs.mk
 
 # Retain the original private names for direct standalone overrides.
 KITTYTS_DIR ?= $(KITTY_TERMINAL_SESSION_DIR)
@@ -57,6 +52,16 @@ OBJECTS := \
 	$(BUILD_DIR)/kilix_state.o \
 	$(BUILD_DIR)/kilix_state_codec.o
 LIB := $(BUILD_DIR)/lib$(PROJECT).a
+
+# Object files do not record which tree they were compiled from. When the
+# module directories change, this stamp is newer than every object.
+.PHONY: module_dirs_force
+$(BUILD_DIR)/module-dirs.stamp: module_dirs_force | $(BUILD_DIR)
+	$(file >$(BUILD_DIR)/module-dirs.stamp.tmp,$(KITTY_TERMINAL_SESSION_DIR) $(KITTY_FRAMEBUFFER_DIR) $(KITTY_INPUT_DIR) $(KITTY_KEYBOARD_DIR) $(SOFT_RASTER_DIR) $(PCM_MIXER_DIR) $(KILIX_STATE_DIR))
+	@cmp -s $(BUILD_DIR)/module-dirs.stamp.tmp $@ || cp $(BUILD_DIR)/module-dirs.stamp.tmp $@
+	@rm -f $(BUILD_DIR)/module-dirs.stamp.tmp
+
+$(OBJECTS): $(BUILD_DIR)/module-dirs.stamp
 TEST_OBJECT := $(BUILD_DIR)/kilix_game_test.o
 TEST_LIB := $(BUILD_DIR)/libkilix-game-test.a
 TEST_BIN := $(BUILD_DIR)/test-game-kit

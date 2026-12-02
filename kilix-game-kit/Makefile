@@ -44,6 +44,8 @@ OBJECTS := \
 	$(BUILD_DIR)/kilix_game_runtime.o \
 	$(BUILD_DIR)/kilix_game_audio.o \
 	$(BUILD_DIR)/kilix_game_policy.o \
+	$(BUILD_DIR)/kilix_game_collide2d.o \
+	$(BUILD_DIR)/kilix_game_scores.o \
 	$(BUILD_DIR)/kitty_terminal_session.o \
 	$(BUILD_DIR)/kitty_framebuffer.o \
 	$(BUILD_DIR)/kitty_input.o \
@@ -82,6 +84,12 @@ $(BUILD_DIR)/kilix_game_audio.o: src/kilix_game_audio.c include/kilix_game_audio
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/kilix_game_policy.o: src/kilix_game_policy.c include/kilix_game_policy.h | $(BUILD_DIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/kilix_game_collide2d.o: src/kilix_game_collide2d.c include/kilix_game_collide2d.h | $(BUILD_DIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/kilix_game_scores.o: src/kilix_game_scores.c include/kilix_game_scores.h | $(BUILD_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/kilix_game_test.o: src/kilix_game_test.c include/kilix_game_test.h | $(BUILD_DIR)
@@ -190,6 +198,7 @@ install: all
 	$(INSTALL) -m 0644 include/kilix_game_kit.h include/kilix_game_loop.h \
 		include/kilix_game_runtime.h include/kilix_game_audio.h \
 		include/kilix_game_policy.h include/kilix_game_test.h \
+		include/kilix_game_collide2d.h include/kilix_game_scores.h \
 		$(KITTYTS_DIR)/include/kitty_terminal_session.h \
 		$(KITTYFB_DIR)/include/kitty_framebuffer.h \
 		$(KITTYIN_DIR)/include/kitty_input.h \

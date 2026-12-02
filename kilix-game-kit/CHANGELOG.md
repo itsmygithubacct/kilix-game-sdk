@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.0 - unreleased
+
+- Add `kilix_game_collide2d`: continuous 2D collision for fast round bodies.
+  Exact swept tests of a moving circle against capsules (thick or
+  zero-thickness segments), circles and stroked circular arcs report the
+  earliest approaching time of impact, contact centre and surface normal, so a
+  ball cannot tunnel through a wall at any speed. Static penetration queries
+  cover the same shapes plus tapered capsules (the convex hull of two circles,
+  e.g. a pinball flipper), and `kilix_collide2d_respond()` applies restitution
+  and Coulomb friction against moving surfaces.
+- Add `kilix_game_scores`: sorted arcade high-score tables with sanitized
+  names, a versioned bounded codec that rejects unsorted or malformed
+  payloads, kilix-state save/load wrappers, and an allocation-free
+  initials-entry state machine.
+- Existing APIs and layouts are unchanged from 0.6.
+
 ## 0.6.0 - unreleased
 
 - Advance soft-raster to 66449a9. `sr_fill_convex()` now fills each row as

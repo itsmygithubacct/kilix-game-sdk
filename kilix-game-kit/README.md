@@ -153,6 +153,21 @@ from its blob, which lets a game compile its weights in and still prove where
 they came from. The format carries no training code or data: each game keeps
 its own trainer and provenance record next to the blob it ships.
 
+## 2D collision and high scores
+
+`kilix_game_collide2d.h` sweeps a moving circle against capsules, circles and
+arcs and returns the exact earliest time of impact with an outward normal,
+reporting only surfaces the body approaches. Games integrate a fast ball by
+sweeping it against nearby geometry, advancing to the contact, responding with
+`kilix_collide2d_respond()` (restitution, friction, moving surface velocity)
+and continuing with the remaining time, which makes tunnelling impossible
+regardless of speed. Penetration queries, including tapered capsules for
+rotating paddles and flippers, resolve contacts created by moving geometry.
+
+`kilix_game_scores.h` keeps a sorted high-score table (equal scores keep their
+arrival order), encodes it into a versioned payload for `kilix-state`, and
+provides an arcade initials-entry state machine.
+
 ## Test helpers
 
 Link `libkilix-game-test.a` with `-lutil` to create fixed-size PTYs and assert
@@ -165,6 +180,9 @@ tolerance. PPM conversion is chunked, so artifact time scales with pixel work
 rather than one stdio call per pixel.
 
 ## Compatibility
+
+Game-kit 0.7 adds `kilix_game_collide2d.h` and `kilix_game_scores.h`; all 0.6
+functions and layouts are unchanged.
 
 Game-kit 0.6 adds the `kilix_policy_*` functions and `kilix_game_policy.h`;
 the existing `kilix_game_*` and `kilix_test_*` functions and layouts are

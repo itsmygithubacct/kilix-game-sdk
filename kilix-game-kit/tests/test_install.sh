@@ -17,7 +17,8 @@ for file in \
     kilix_game_audio.h kilix_game_test.h kitty_terminal_session.h \
     kitty_framebuffer.h kitty_input.h kitty_input_posix.h \
     kitty_keyboard.h kitty_keyboard_posix.h soft_raster.h pcm_mixer.h \
-    pcmmix_bank.h kilix_state.h kilix_state_codec.h
+    pcmmix_bank.h kilix_state.h kilix_state_codec.h \
+    kilix_game_collide2d.h kilix_game_scores.h
 do
     test -f "$stage/usr/include/$file"
 done

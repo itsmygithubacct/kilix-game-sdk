@@ -2,6 +2,8 @@
 #include "kilix_game_runtime.h"
 #include "kilix_game_audio.h"
 #include "kilix_game_policy.h"
+#include "kilix_game_collide2d.h"
+#include "kilix_game_scores.h"
 #include "kilix_game_test.h"
 #include "kilix_state_codec.h"
 
@@ -845,6 +847,215 @@ static bool test_policy_rejects_damage(void)
     return true;
 }
 
+static bool near(double a, double b, double tolerance)
+{
+    return fabs(a - b) <= tolerance;
+}
+
+static bool test_collide2d_sweeps(void)
+{
+    kilix_hit2d hit;
+    kilix_capsule2d wall = {{0.0, 0.0}, {100.0, 0.0}, 0.0};
+    kilix_capsule2d thick = {{0.0, 0.0}, {100.0, 0.0}, 5.0};
+    kilix_arc2d arc = {{0.0, 0.0}, 100.0, 0.0, 3.14159265358979323846, 2.0};
+    unsigned i;
+
+    /* Straight down onto a thin wall: contact one radius above it. */
+    CHECK(kilix_sweep_circle_capsule(kilix_v2(50.0, 20.0), kilix_v2(0.0, -40.0),
+                                     10.0, &wall, &hit));
+    CHECK(near(hit.t, 0.25, 1e-12) && !hit.overlapping);
+    CHECK(near(hit.normal.x, 0.0, 1e-12) && near(hit.normal.y, 1.0, 1e-12));
+    /* From below the wall is two-sided. */
+    CHECK(kilix_sweep_circle_capsule(kilix_v2(50.0, -20.0), kilix_v2(0.0, 40.0),
+                                     10.0, &wall, &hit));
+    CHECK(near(hit.t, 0.25, 1e-12) && near(hit.normal.y, -1.0, 1e-12));
+    /* Moving away or parallel never hits. */
+    CHECK(!kilix_sweep_circle_capsule(kilix_v2(50.0, 20.0), kilix_v2(0.0, 40.0),
+                                      10.0, &wall, &hit) && !hit.hit);
+    CHECK(!kilix_sweep_circle_capsule(kilix_v2(-50.0, 20.0), kilix_v2(300.0, 0.0),
+                                      10.0, &wall, &hit));
+    /* The rounded end cap. */
+    CHECK(kilix_sweep_circle_capsule(kilix_v2(130.0, 0.0), kilix_v2(-40.0, 0.0),
+                                     10.0, &thick, &hit));
+    CHECK(near(hit.t, 0.375, 1e-12) && near(hit.normal.x, 1.0, 1e-12));
+    /* No tunnelling: absurd speeds through a zero-thickness wall at many
+     * angles all report a hit before the far side. */
+    for (i = 0; i < 64u; ++i) {
+        double angle = -3.0 + 6.0 * (double)i / 64.0 * 0.5;
+        kilix_vec2 start = kilix_v2(50.0 + 1000.0 * sin(angle), 1000.0 * cos(angle) + 11.0);
+        kilix_vec2 travel = kilix_v2(-2.0e6 * sin(angle), -2.0e6 * cos(angle));
+        CHECK(kilix_sweep_circle_capsule(start, travel, 10.0, &wall, &hit));
+        CHECK(hit.t > 0.0 && hit.t < 1.0);
+        CHECK(hit.point.y >= 10.0 - 1e-6 || kilix_v2_length(kilix_v2_sub(hit.point, wall.a)) >= 10.0 - 1e-6 ||
+              kilix_v2_length(kilix_v2_sub(hit.point, wall.b)) >= 10.0 - 1e-6);
+    }
+    /* Overlap reported only while approaching. */
+    CHECK(kilix_sweep_circle_capsule(kilix_v2(50.0, 5.0), kilix_v2(0.0, -1.0),
+                                     10.0, &wall, &hit));
+    CHECK(hit.overlapping && hit.t == 0.0 && near(hit.normal.y, 1.0, 1e-12));
+    CHECK(!kilix_sweep_circle_capsule(kilix_v2(50.0, 5.0), kilix_v2(0.0, 1.0),
+                                      10.0, &wall, NULL));
+    /* Circles. */
+    CHECK(kilix_sweep_circle_circle(kilix_v2(-50.0, 0.0), kilix_v2(100.0, 0.0),
+                                    5.0, kilix_v2(0.0, 0.0), 15.0, &hit));
+    CHECK(near(hit.t, 0.3, 1e-12) && near(hit.normal.x, -1.0, 1e-12));
+    /* Arcs: outer face from outside, inner face from inside, caps, and a
+     * miss through the open half of the circle. */
+    CHECK(kilix_sweep_circle_arc(kilix_v2(0.0, 200.0), kilix_v2(0.0, -200.0),
+                                 10.0, &arc, &hit));
+    CHECK(near(hit.point.y, 112.0, 1e-9) && near(hit.normal.y, 1.0, 1e-12));
+    CHECK(kilix_sweep_circle_arc(kilix_v2(0.0, 0.0), kilix_v2(0.0, 200.0),
+                                 10.0, &arc, &hit));
+    CHECK(near(hit.point.y, 88.0, 1e-9) && near(hit.normal.y, -1.0, 1e-12));
+    CHECK(!kilix_sweep_circle_arc(kilix_v2(0.0, 0.0), kilix_v2(0.0, -200.0),
+                                  10.0, &arc, &hit));
+    CHECK(kilix_sweep_circle_arc(kilix_v2(100.0, -50.0), kilix_v2(0.0, 50.0),
+                                 10.0, &arc, &hit));
+    CHECK(near(hit.point.y, -12.0, 1e-9) && near(hit.normal.y, -1.0, 1e-9));
+    for (i = 0; i < 32u; ++i) {
+        /* Radial shots from inside at extreme speed never escape the arc. */
+        double angle = 0.05 + 3.04 * (double)i / 31.0;
+        kilix_vec2 travel = kilix_v2(cos(angle) * 1.0e7, sin(angle) * 1.0e7);
+        CHECK(kilix_sweep_circle_arc(kilix_v2(0.0, 0.0), travel, 10.0, &arc, &hit));
+        CHECK(near(kilix_v2_length(hit.point), 88.0, 1e-6));
+    }
+    CHECK(kilix_angle_in_sweep(3.0, 2.0, 2.0) && !kilix_angle_in_sweep(1.0, 2.0, 2.0));
+    CHECK(kilix_angle_in_sweep(1.5, 2.0, -1.0) && !kilix_angle_in_sweep(0.5, 2.0, -1.0));
+    CHECK(kilix_angle_in_sweep(-3.0, 3.0, 1.0));
+    /* Non-finite input is refused. */
+    CHECK(!kilix_sweep_circle_capsule(kilix_v2(NAN, 0.0), kilix_v2(0.0, 1.0),
+                                      1.0, &wall, &hit) && !hit.hit);
+    return true;
+}
+
+static bool test_collide2d_penetration_and_response(void)
+{
+    kilix_taper2d flipper = {{0.0, 0.0}, {100.0, 0.0}, 12.0, 6.0};
+    kilix_capsule2d wall = {{0.0, 0.0}, {100.0, 0.0}, 2.0};
+    kilix_arc2d arc = {{0.0, 0.0}, 50.0, 0.0, 1.0, 1.0};
+    kilix_vec2 normal, contact, v;
+    double depth, d;
+
+    /* Taper: distance to the base circle, tip circle, and the flank. */
+    d = kilix_taper_distance(kilix_v2(-20.0, 0.0), &flipper, &normal);
+    CHECK(near(d, 8.0, 1e-9) && near(normal.x, -1.0, 1e-12));
+    d = kilix_taper_distance(kilix_v2(120.0, 0.0), &flipper, &normal);
+    CHECK(near(d, 14.0, 1e-9) && near(normal.x, 1.0, 1e-12));
+    d = kilix_taper_distance(kilix_v2(50.0, 30.0), &flipper, &normal);
+    CHECK(d > 20.0 && d < 22.0 && normal.y > 0.99);
+    d = kilix_taper_distance(kilix_v2(50.0, -30.0), &flipper, &normal);
+    CHECK(d > 20.0 && d < 22.0 && normal.y < -0.99);
+    d = kilix_taper_distance(kilix_v2(10.0, 0.0), &flipper, &normal);
+    CHECK(d < 0.0);
+    CHECK(kilix_penetration_taper(kilix_v2(50.0, 15.0), 10.0, &flipper, &depth,
+                                  &normal, &contact));
+    CHECK(depth > 3.0 && depth < 5.0 && normal.y > 0.99 && contact.y > 8.0);
+    CHECK(!kilix_penetration_taper(kilix_v2(50.0, 40.0), 10.0, &flipper, NULL,
+                                   NULL, NULL));
+    CHECK(kilix_penetration_capsule(kilix_v2(50.0, 8.0), 10.0, &wall, &depth, &normal));
+    CHECK(near(depth, 4.0, 1e-12) && near(normal.y, 1.0, 1e-12));
+    CHECK(kilix_penetration_arc(kilix_v2(cos(0.5) * 47.0, sin(0.5) * 47.0), 4.0,
+                                &arc, &depth, &normal));
+    CHECK(near(depth, 2.0, 1e-9) && normal.x < 0.0);
+    CHECK(kilix_penetration_circle(kilix_v2(3.0, 4.0), 2.0, kilix_v2(0.0, 0.0),
+                                   4.0, &depth, &normal));
+    CHECK(near(depth, 1.0, 1e-12) && near(normal.x, 0.6, 1e-12));
+
+    /* Elastic reflection, damping, friction, and moving surfaces. */
+    v = kilix_collide2d_respond(kilix_v2(3.0, -4.0), kilix_v2(0.0, 1.0),
+                                kilix_v2(0.0, 0.0), 1.0, 0.0);
+    CHECK(near(v.x, 3.0, 1e-12) && near(v.y, 4.0, 1e-12));
+    v = kilix_collide2d_respond(kilix_v2(3.0, -4.0), kilix_v2(0.0, 1.0),
+                                kilix_v2(0.0, 0.0), 0.5, 0.0);
+    CHECK(near(v.y, 2.0, 1e-12));
+    v = kilix_collide2d_respond(kilix_v2(1.0, -4.0), kilix_v2(0.0, 1.0),
+                                kilix_v2(0.0, 0.0), 0.0, 1.0);
+    CHECK(near(v.x, 0.0, 1e-12) && near(v.y, 0.0, 1e-12));
+    v = kilix_collide2d_respond(kilix_v2(0.0, 0.0), kilix_v2(0.0, 1.0),
+                                kilix_v2(0.0, 10.0), 0.5, 0.0);
+    CHECK(near(v.y, 15.0, 1e-12));
+    v = kilix_collide2d_respond(kilix_v2(0.0, 5.0), kilix_v2(0.0, 1.0),
+                                kilix_v2(0.0, 0.0), 0.5, 0.2);
+    CHECK(v.y == 5.0);
+    v = kilix_rotating_point_velocity(kilix_v2(0.0, 0.0), 2.0, kilix_v2(10.0, 0.0));
+    CHECK(near(v.x, 0.0, 1e-12) && near(v.y, 20.0, 1e-12));
+    return true;
+}
+
+static bool test_score_tables(void)
+{
+    static const char *const names[] = {"KLX", "CAT", "PAW"};
+    kilix_score_table table, decoded;
+    kilix_initials initials;
+    kilixstate_store store;
+    kilixstate_options options;
+    uint8_t bytes[KILIX_SCORE_TABLE_ENCODED_MAX];
+    char directory[] = "/tmp/kilix-game-scores-XXXXXX";
+    size_t size = 0;
+
+    kilix_score_table_init(&table, 5u);
+    CHECK(table.capacity == 5u && table.count == 0u);
+    CHECK(kilix_score_table_rank(&table, 0u) == -1);
+    CHECK(kilix_score_table_insert(&table, "abc", 100u, 1u, 2u) == 0);
+    CHECK(kilix_score_table_insert(&table, "DEF", 300u, 0u, 0u) == 0);
+    CHECK(kilix_score_table_insert(&table, "GHI", 100u, 0u, 0u) == 2);
+    CHECK(strcmp(table.entries[1].name, "abc") == 0 &&
+          strcmp(table.entries[2].name, "GHI") == 0);
+    CHECK(kilix_score_table_insert(&table, "\x01Z  ", 50u, 0u, 0u) == 3);
+    CHECK(strcmp(table.entries[3].name, "?Z") == 0);
+    CHECK(kilix_score_table_insert(&table, "", 40u, 0u, 0u) == 4);
+    CHECK(strcmp(table.entries[4].name, "???") == 0);
+    CHECK(kilix_score_table_rank(&table, 40u) == -1);
+    CHECK(kilix_score_table_insert(&table, "TOOLONGNAME", 41u, 0u, 0u) == 4);
+    CHECK(strcmp(table.entries[4].name, "TOOLONGN") == 0 && table.count == 5u);
+    CHECK(kilix_score_table_encode(&table, bytes, sizeof(bytes), &size));
+    CHECK(kilix_score_table_decode(bytes, size, &decoded));
+    CHECK(memcmp(&decoded.entries, &table.entries, sizeof(table.entries)) == 0);
+    CHECK(!kilix_score_table_decode(bytes, size - 1u, &decoded));
+    bytes[8 + KILIX_SCORE_ENTRY_ENCODED_SIZE + KILIX_SCORE_NAME_MAX + 7] = 1u; /* unsorted */
+    CHECK(!kilix_score_table_decode(bytes, size, &decoded));
+    kilix_score_table_init(&table, 4u);
+    kilix_score_table_seed(&table, names, 3u, 1000000u, 100000u);
+    CHECK(table.count == 4u && table.entries[3].score == 700000u &&
+          strcmp(table.entries[3].name, "PAW") == 0);
+
+    CHECK(mkdtemp(directory) != NULL);
+    kilixstate_options_init(&options);
+    options.app_id = "kilix-scores-test";
+    options.filename = "scores.bin";
+    options.base_directory = directory;
+    CHECK(kilixstate_store_init(&store, &options) == KILIXSTATE_OK);
+    CHECK(kilix_score_table_load(&store, &decoded) == KILIXSTATE_NOT_FOUND);
+    CHECK(kilix_score_table_save(&store, &table) == KILIXSTATE_OK);
+    CHECK(kilix_score_table_load(&store, &decoded) == KILIXSTATE_OK);
+    CHECK(decoded.count == 4u && decoded.entries[0].score == 1000000u);
+    CHECK(kilixstate_remove(&store) == KILIXSTATE_OK);
+    kilixstate_store_close(&store);
+    {
+        char path[sizeof(directory) + 32u];
+        (void)snprintf(path, sizeof(path), "%s/kilix-scores-test", directory);
+        (void)rmdir(path);
+        (void)rmdir(directory);
+    }
+
+    kilix_initials_init(&initials, 3u);
+    CHECK(strcmp(initials.text, "AAA") == 0);
+    kilix_initials_cycle(&initials, -1);
+    CHECK(initials.text[0] == ' ');
+    kilix_initials_cycle(&initials, 1);
+    kilix_initials_cycle(&initials, 1);
+    CHECK(initials.text[0] == 'B');
+    kilix_initials_next(&initials);
+    CHECK(kilix_initials_type(&initials, 'x'));
+    CHECK(!kilix_initials_type(&initials, '#'));
+    kilix_initials_back(&initials);
+    CHECK(initials.cursor == 1u && initials.text[1] == 'X');
+    kilix_initials_next(&initials);
+    CHECK(kilix_initials_type(&initials, ' '));
+    CHECK(initials.done && strcmp(kilix_initials_name(&initials), "BX") == 0);
+    return true;
+}
+
 int main(void)
 {
     if (!test_fixed_step() || !test_clock_validation_and_sleep() ||
@@ -858,7 +1069,10 @@ int main(void)
         !test_audio_cli_and_golden() ||
         !test_policy_forward_and_helpers() ||
         !test_policy_full_width() ||
-        !test_policy_rejects_damage()) return EXIT_FAILURE;
+        !test_policy_rejects_damage() ||
+        !test_collide2d_sweeps() ||
+        !test_collide2d_penetration_and_response() ||
+        !test_score_tables()) return EXIT_FAILURE;
     (void)puts("ok: kilix-game-kit");
     return EXIT_SUCCESS;
 }

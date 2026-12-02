@@ -936,12 +936,70 @@ static void test_backdrop_full_resolution(void)
     ki_td_soft_renderer_destroy(&renderer);
 }
 
+static void test_motion(void)
+{
+    ki_td_motion motion = {0};
+    float x, y;
+    ki_td_motion_reset(&motion, 0.0f, 0.0f);
+    ki_td_motion_target(&motion, 48.0f, 0.0f, 6u);
+    for (int tick = 0; tick < 6; ++tick) {
+        ki_td_motion_step(&motion);
+        ki_td_motion_sample(&motion, 0.5, &x, &y);
+        EXPECT(x == (float)tick * 8.0f + 4.0f && y == 0.0f);
+        /* Repeated target synchronization must not restart motion. */
+        ki_td_motion_target(&motion, 48.0f, 0.0f, 6u);
+    }
+    EXPECT(motion.x == 48.0f && motion.elapsed == 6u);
+    ki_td_motion_target(&motion, 48.0f, -48.0f, 6u);
+    ki_td_motion_step(&motion);
+    EXPECT(motion.x == 48.0f && motion.y == -8.0f);
+    ki_td_motion_target(&motion, 0.0f, -8.0f, 6u);
+    EXPECT(motion.x == 48.0f && motion.y == -8.0f);
+    ki_td_motion_step(&motion);
+    EXPECT(motion.x == 40.0f && motion.y == -8.0f);
+    ki_td_motion_target(&motion, NAN, 0.0f, 1u);
+    EXPECT(motion.target_x == 0.0f && motion.target_y == -8.0f);
+    ki_td_motion_reset(&motion, 9.0f, 12.0f);
+    ki_td_motion_sample(&motion, 0.0, &x, &y);
+    EXPECT(x == 9.0f && y == 12.0f);
+    ki_td_motion_target(&motion, -FLT_MAX, FLT_MAX, 2u);
+    ki_td_motion_step(&motion);
+    EXPECT(isfinite(motion.x) && isfinite(motion.y));
+}
+
+static void test_nearest_opacity(void)
+{
+    ki_td_soft_renderer renderer = {0};
+    ki_td_view view = {0};
+    uint8_t pixel[] = {120, 180, 220, 255};
+    ki_td_rgba8 image = ki_td_rgba8_make(pixel, 1, 1);
+    EXPECT(ki_td_soft_renderer_init(&renderer, 4100, 100));
+    for (int scale = 1; scale <= 110; ++scale) {
+        view.scale = (float)scale / 12.0f;
+        ki_td_soft_clear(&renderer, 0);
+        ki_td_soft_rgba_nearest(&renderer, &view, -4.0f, -4.0f,
+                                &image, 50000, 50000, 1.0f);
+        for (int y = 0; y < 100; ++y)
+            for (int x = 0; x < 4100; ++x)
+                EXPECT(renderer.canvas.px[y * 4100 + x] == UINT32_C(0xff78b4dc));
+    }
+    uint32_t before = renderer.canvas.px[0];
+    ki_td_soft_rgba_nearest(&renderer, &view, NAN, 0, &image, 1, 1, 1.0f);
+    EXPECT(renderer.canvas.px[0] == before);
+    pixel[3] = 0;
+    ki_td_soft_rgba_nearest(&renderer, &view, 0, 0, &image, 10, 10, 1.0f);
+    EXPECT(renderer.canvas.px[0] == before);
+    ki_td_soft_renderer_destroy(&renderer);
+}
+
 int main(void)
 {
     static const struct {
         const char *name;
         void (*run)(void);
     } tests[] = {
+        {"fixed-step motion", test_motion},
+        {"nearest opacity", test_nearest_opacity},
         {"fit and transform", test_fit_and_transform},
         {"deterministic shake", test_shake},
         {"extreme numeric inputs", test_extreme_numeric_inputs},

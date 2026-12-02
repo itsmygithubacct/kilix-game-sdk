@@ -10,7 +10,7 @@ cleanup()
 }
 trap cleanup EXIT HUP INT TERM
 
-for header in kilix_top_down_types.h kilix_top_down_view.h \
+for header in kilix_top_down_types.h kilix_top_down_view.h kilix_top_down_motion.h \
               kilix_top_down_soft.h kilix_top_down.h; do
     printf '#include "%s"\nint main(void) { return 0; }\n' "$header" \
         >"$scratch/test.c"

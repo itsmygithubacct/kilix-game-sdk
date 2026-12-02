@@ -81,6 +81,7 @@ int main(void)
                              0x74c0fc, 0.8f);
         ki_td_soft_fill_circle(&renderer, &view, 20, 20, 6,
                                0xffd166, 1.0f);
+        ki_td_soft_rgba_nearest(&renderer, &view, 14.25f, 19.5f, &sprite, 7, 9, 1.0f);
         ki_td_soft_rgba_pixel_art(&renderer, &view, 10, 12, &sprite, 1.0f);
         ki_td_soft_rgba_tinted(&renderer, &view, 16, 12, &sprite, 4, 4,
                                UINT32_C(0x80ff80), 0.75f);

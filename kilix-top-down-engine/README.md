@@ -140,3 +140,16 @@ pkg-config --cflags --libs --static kilix-top-down-engine
 ## License
 
 MIT.
+
+## Fixed-step motion and opaque pixel art
+
+`ki_td_motion` is a caller-owned visual track. Reset it on a teleport, set a
+target and duration in simulation ticks, step once per fixed update, and sample
+with `kilix_game_frame.alpha`. Repeating an unchanged target does not restart
+a stride; retargeting starts from the current position. Game collision and
+movement rules remain in the caller.
+
+`ki_td_soft_rgba_nearest` draws resized RGBA pixel art by sampling each covered
+destination pixel once. It keeps opaque art opaque at fractional view scales,
+honors source alpha, clipping and padded stride, and allocates no memory. The
+older coverage-based image APIs retain their existing output.

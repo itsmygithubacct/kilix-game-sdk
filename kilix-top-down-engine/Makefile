@@ -27,7 +27,7 @@ override CFLAGS += -std=c11 -fPIC $(WARNINGS) -MMD -MP $(EXTRA_CFLAGS)
 override LDFLAGS += $(EXTRA_LDFLAGS)
 override LDLIBS += -lm $(EXTRA_LDLIBS)
 
-CORE_SOURCES := src/view.c
+CORE_SOURCES := src/view.c src/motion.c
 SOFT_SOURCES := src/soft.c
 CORE_OBJECTS := $(CORE_SOURCES:src/%.c=$(BUILD_DIR)/obj/core/%.o)
 SOFT_OBJECTS := $(SOFT_SOURCES:src/%.c=$(BUILD_DIR)/obj/soft/%.o)
@@ -40,8 +40,9 @@ PUBLIC_HEADERS := \
 	include/kilix_top_down.h \
 	include/kilix_top_down_types.h \
 	include/kilix_top_down_view.h \
+	include/kilix_top_down_motion.h \
 	include/kilix_top_down_soft.h
-CORE_PUBLIC_HEADERS := include/kilix_top_down_types.h \
+CORE_PUBLIC_HEADERS := include/kilix_top_down_types.h include/kilix_top_down_motion.h \
 	include/kilix_top_down_view.h
 
 TEST_BIN := $(BUILD_DIR)/test-kilix-top-down

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0 - unreleased
+## 0.7.0 - 2026-12-02
 
 - Add `kilix_game_collide2d`: continuous 2D collision for fast round bodies.
   Exact swept tests of a moving circle against capsules (thick or

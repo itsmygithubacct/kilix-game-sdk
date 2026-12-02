@@ -9,6 +9,12 @@ It is not installed on its own. Games and desktops pin it as the submodule
 binaries. The games install on demand from the Kilix content catalog
 (`kilix games play <id>` or `kilix install <id>`).
 
+## SDK v0.7.0
+
+Pin `v0.7.0` to use continuous 2D collision and persistent arcade high scores
+from game-kit, or fixed-step visual motion and nearest-neighbor sprite drawing
+from the top-down engine. [Release notes](CHANGELOG.md)
+
 ## What it does
 
 - Gives a C game one dependency to pin: the terminal session, input, software

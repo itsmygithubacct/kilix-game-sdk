@@ -19,6 +19,11 @@ typedef struct ki_td_motion {
     uint32_t elapsed, duration;
 } ki_td_motion;
 
+/* Approach a digital eight-way target velocity by at most max_delta units
+ * per step. Axes are interpreted by sign. A zero input brakes to rest. */
+void ki_td_steer(float *vx, float *vy, int axis_x, int axis_y,
+                 float speed, float max_delta);
+
 void ki_td_motion_reset(ki_td_motion *motion, float x, float y);
 void ki_td_motion_target(ki_td_motion *motion, float x, float y,
                          uint32_t ticks);

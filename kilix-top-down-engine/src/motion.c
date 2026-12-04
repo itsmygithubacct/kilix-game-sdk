@@ -45,3 +45,23 @@ void ki_td_motion_sample(const ki_td_motion *motion, double alpha,
     *x = (float)((1.0 - alpha) * motion->previous_x + alpha * motion->x);
     *y = (float)((1.0 - alpha) * motion->previous_y + alpha * motion->y);
 }
+
+void ki_td_steer(float *vx, float *vy, int axis_x, int axis_y,
+                 float speed, float max_delta)
+{
+    if (!vx || !vy || !isfinite(*vx) || !isfinite(*vy) ||
+        !isfinite(speed) || !isfinite(max_delta) || speed < 0 || max_delta < 0)
+        return;
+    double component = axis_x && axis_y ? speed / sqrt(2.0) : speed;
+    double tx = ((axis_x > 0) - (axis_x < 0)) * component;
+    double ty = ((axis_y > 0) - (axis_y < 0)) * component;
+    double dx = tx - *vx, dy = ty - *vy;
+    double length = hypot(dx, dy);
+    if (length <= max_delta) {
+        *vx = (float)tx;
+        *vy = (float)ty;
+    } else {
+        *vx = (float)(*vx + dx * max_delta / length);
+        *vy = (float)(*vy + dy * max_delta / length);
+    }
+}

@@ -992,12 +992,24 @@ static void test_nearest_opacity(void)
     ki_td_soft_renderer_destroy(&renderer);
 }
 
+static void test_steer(void)
+{
+    float x = 0, y = 0;
+    ki_td_steer(&x, &y, 1, -1, 128, 32);
+    EXPECT(fabsf(hypotf(x, y) - 32) < 0.001f && x == -y);
+    ki_td_steer(&x, &y, 1, -1, 128, 200);
+    EXPECT(fabsf(hypotf(x, y) - 128) < 0.001f);
+    ki_td_steer(&x, &y, 0, 0, 128, 160);
+    EXPECT(x == 0 && y == 0);
+}
+
 int main(void)
 {
     static const struct {
         const char *name;
         void (*run)(void);
     } tests[] = {
+        {"eight-way steering", test_steer},
         {"fixed-step motion", test_motion},
         {"nearest opacity", test_nearest_opacity},
         {"fit and transform", test_fit_and_transform},

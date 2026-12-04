@@ -10,7 +10,7 @@ int main(void)
 
     if (KILIX_GAME_KIT_VERSION_MAJOR != 0 ||
         KILIX_GAME_KIT_VERSION_MINOR != 7 ||
-        KILIX_GAME_KIT_VERSION_PATCH != 0)
+        KILIX_GAME_KIT_VERSION_PATCH != 1)
         return 1;
     kilix_game_clock_options_init(&options);
     if (!kilix_game_clock_init(&clock, &options)) return 2;

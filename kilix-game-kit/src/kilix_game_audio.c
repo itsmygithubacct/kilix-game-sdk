@@ -160,10 +160,61 @@ void kilix_game_audio_options_init(kilix_game_audio_options *options)
     options->require_mixer = false;
 }
 
+static uint32_t gain_bits(float gain)
+{
+    uint32_t bits = 0u;
+    memcpy(&bits, &gain, sizeof bits);
+    return bits;
+}
+
+static float bits_gain(uint32_t bits)
+{
+    float gain = 0.0f;
+    memcpy(&gain, &bits, sizeof gain);
+    return gain;
+}
+
+static void publish_generator_gain(kilix_game_audio *audio)
+{
+    float gain;
+    if (!audio->generator_set) return;
+    gain = audio->buses[KILIX_GAME_AUDIO_BUS_MASTER].gain;
+    if (audio->generator_bus != KILIX_GAME_AUDIO_BUS_MASTER)
+        gain *= audio->buses[audio->generator_bus].gain;
+    __atomic_store_n(&audio->generator_gain_bits, gain_bits(gain),
+                     __ATOMIC_RELAXED);
+}
+
+static float load_generator_gain(const kilix_game_audio *audio)
+{
+    uint32_t bits = __atomic_load_n(&audio->generator_gain_bits,
+                                    __ATOMIC_RELAXED);
+    return bits_gain(bits);
+}
+
+/* Runs on the mixer thread while the mixer lock is held. generator_fn and
+ * generator_user are not written while this is installed; the gain word is. */
+static void audio_generator_scale(float *dst, size_t frames, void *user)
+{
+    kilix_game_audio *audio = user;
+    pcmmix_generator_fn fn = audio->generator_fn;
+    void *generator_user = audio->generator_user;
+    float gain = load_generator_gain(audio);
+    size_t index;
+
+    if (fn != NULL) fn(dst, frames, generator_user);
+    if (gain == 1.0f) return;
+    for (index = 0u; index < frames; ++index) dst[index] *= gain;
+}
+
 void kilix_game_audio_shutdown(kilix_game_audio *audio)
 {
     if (!audio) return;
-    if (audio->mixer_started) pcmmix_stop(&audio->mixer);
+    if (audio->mixer_started) {
+        if (audio->generator_set)
+            pcmmix_set_generator(&audio->mixer, NULL, NULL);
+        pcmmix_stop(&audio->mixer);
+    }
     pcmmix_bank_clear(&audio->bank);
     *audio = (kilix_game_audio){0};
 }
@@ -357,6 +408,7 @@ void kilix_game_audio_set_bus(kilix_game_audio *audio,
     audio->buses[bus].rate_per_second = 0.0f;
     if (bus == KILIX_GAME_AUDIO_BUS_MASTER ||
         bus == KILIX_GAME_AUDIO_BUS_MUSIC) refresh_music_gain(audio);
+    publish_generator_gain(audio);
 }
 
 void kilix_game_audio_fade_bus(kilix_game_audio *audio,
@@ -385,6 +437,7 @@ void kilix_game_audio_update(kilix_game_audio *audio, float seconds)
 {
     size_t index;
     bool music_changed = false;
+    bool generator_changed = false;
     if (!audio || !audio->ready || !isfinite(seconds) || seconds <= 0.0f)
         return;
     for (index = 0u; index < KILIX_GAME_AUDIO_BUS_COUNT; ++index) {
@@ -402,8 +455,13 @@ void kilix_game_audio_update(kilix_game_audio *audio, float seconds)
         if (bus->gain == bus->target) bus->rate_per_second = 0.0f;
         if (index == KILIX_GAME_AUDIO_BUS_MASTER ||
             index == KILIX_GAME_AUDIO_BUS_MUSIC) music_changed = true;
+        if (audio->generator_set &&
+            (index == KILIX_GAME_AUDIO_BUS_MASTER ||
+             index == (size_t)audio->generator_bus))
+            generator_changed = true;
     }
     if (music_changed) refresh_music_gain(audio);
+    if (generator_changed) publish_generator_gain(audio);
 }
 
 bool kilix_game_audio_set_scene(kilix_game_audio *audio, uint32_t scene_id)
@@ -434,4 +492,31 @@ void kilix_game_audio_stop_music(kilix_game_audio *audio, float fade_seconds)
         pcmmix_music_stop(&audio->mixer, fade_seconds);
     audio->current_scene = UINT32_MAX;
     audio->current_music = NULL;
+}
+
+bool kilix_game_audio_set_generator(kilix_game_audio *audio,
+                                   pcmmix_generator_fn fn, void *user,
+                                   kilix_game_audio_bus bus)
+{
+    if (!audio || !audio->ready || !valid_bus(bus)) return false;
+    if (fn == NULL) {
+        if (audio->mixer_started)
+            pcmmix_set_generator(&audio->mixer, NULL, NULL);
+        audio->generator_fn = NULL;
+        audio->generator_user = NULL;
+        audio->generator_set = false;
+        return true;
+    }
+    if (!audio->mixer_started) return false;
+    /* Unhook first so the mixer thread is not inside the trampoline while
+     * its function pointer changes. The mixer lock makes that wait. */
+    if (audio->generator_set)
+        pcmmix_set_generator(&audio->mixer, NULL, NULL);
+    audio->generator_fn = fn;
+    audio->generator_user = user;
+    audio->generator_bus = bus;
+    audio->generator_set = true;
+    publish_generator_gain(audio);
+    pcmmix_set_generator(&audio->mixer, audio_generator_scale, audio);
+    return true;
 }

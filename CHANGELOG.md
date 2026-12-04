@@ -1,5 +1,11 @@
 # SDK changelog
 
+## v0.7.1 — 2026-12-04
+
+- Game-kit 0.7.1 can deliver host gamepad events, off unless a game asks, and
+  can run a live generator through a bus gain. pcm-mixer 0.4.1 reports its
+  sample rate. See the game-kit changelog.
+
 ## v0.7.0 — 2026-12-02
 
 - Game-kit adds swept circle collision against segments, circles and arcs, plus

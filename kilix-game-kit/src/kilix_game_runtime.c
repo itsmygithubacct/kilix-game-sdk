@@ -166,6 +166,7 @@ void kilix_game_host_options_init(kilix_game_host_options *options)
     options->max_frames = 0u;
     options->headless = false;
     options->install_signals = true;
+    options->gamepads = false;
 }
 
 void kilix_game_host_request_stop(kilix_game_host *host)
@@ -225,6 +226,10 @@ int kilix_game_host_run(kilix_game_host *host,
         if (selected->install_signals)
             kilix_game_signals_set_emergency_terminal(&host->terminal);
     }
+    if (selected->gamepads && !selected->headless) {
+        kittyin_gamepads_init(&host->gamepads);
+        host->gamepads_open = true;
+    }
     callback_started = true;
     if (callbacks->start && !callbacks->start(host, user)) {
         failed = true;
@@ -282,6 +287,17 @@ int kilix_game_host_run(kilix_game_host *host,
             }
             while (kittyts_next_event(&host->terminal, &event))
                 if (callbacks->event) callbacks->event(host, user, &event);
+            if (host->gamepads_open) {
+                kittyin_gamepad_event pad;
+                int64_t now_ns = kilix_game_monotonic_ns();
+                if (now_ns >= 0) {
+                    kittyin_gamepads_poll(&host->gamepads,
+                                          now_ns / INT64_C(1000000));
+                    while (kittyin_gamepads_next(&host->gamepads, &pad))
+                        if (callbacks->gamepad)
+                            callbacks->gamepad(host, user, &pad);
+                }
+            }
             if (host->stop_requested ||
                 kilix_game_signals_requested(&host->signals)) break;
         }
@@ -318,6 +334,10 @@ int kilix_game_host_run(kilix_game_host *host,
 done:
     host->running = false;
     if (callback_started && callbacks->stop) callbacks->stop(host, user);
+    if (host->gamepads_open) {
+        kittyin_gamepads_close(&host->gamepads);
+        host->gamepads_open = false;
+    }
     if (host->terminal_started ||
         host->terminal.framebuffer_suspended) {
         kittyts_stop(&host->terminal);

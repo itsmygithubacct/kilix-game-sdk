@@ -9,6 +9,12 @@ It is not installed on its own. Games and desktops pin it as the submodule
 binaries. The games install on demand from the Kilix content catalog
 (`kilix games play <id>` or `kilix install <id>`).
 
+## SDK v0.7.1
+
+Pin `v0.7.1` for host gamepad events, a live generator on an audio bus, and
+`pcmmix_sample_rate()`. The additions are off until a game asks for them.
+[Release notes](CHANGELOG.md)
+
 ## SDK v0.7.0
 
 Pin `v0.7.0` to use continuous 2D collision and persistent arcade high scores

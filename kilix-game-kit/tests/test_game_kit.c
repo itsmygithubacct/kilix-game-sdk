@@ -19,6 +19,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <linux/joystick.h>
 
 #define CHECK(condition)                                                      \
     do {                                                                      \
@@ -1056,6 +1057,192 @@ static bool test_score_tables(void)
     return true;
 }
 
+typedef struct pad_probe {
+    int buttons;
+    int unexpected;
+    int write_fd;
+    uint8_t control[2];
+    int16_t value[2];
+} pad_probe;
+
+static bool pad_start(kilix_game_host *host, void *user)
+{
+    pad_probe *probe = user;
+    struct js_event source;
+    int descriptors[2] = {-1, -1};
+
+    CHECK(host->gamepads_open);
+    CHECK(kittyin_gamepads_set_directory(&host->gamepads,
+                                        "/no/such/pad-dir"));
+    CHECK(pipe(descriptors) == 0);
+    CHECK(kittyin_gamepads_attach_fd(&host->gamepads, 0u, descriptors[0],
+                                    "Test Pad", 8u, 11u));
+    probe->write_fd = descriptors[1];
+    memset(&source, 0, sizeof source);
+    source.type = JS_EVENT_BUTTON;
+    source.number = 1u;
+    source.value = 1;
+    CHECK(write(descriptors[1], &source, sizeof source) ==
+          (ssize_t)sizeof source);
+    source.number = 4u;
+    source.value = 0;
+    CHECK(write(descriptors[1], &source, sizeof source) ==
+          (ssize_t)sizeof source);
+    return true;
+}
+
+static void pad_event(kilix_game_host *host, void *user,
+                      const kittyin_gamepad_event *event)
+{
+    pad_probe *probe = user;
+    (void)host;
+    if (event == NULL || event->kind != KITTYIN_GAMEPAD_BUTTON) return;
+    if (probe->buttons < 2) {
+        probe->control[probe->buttons] = event->control;
+        probe->value[probe->buttons] = event->value;
+    }
+    ++probe->buttons;
+}
+
+static void pad_stop(kilix_game_host *host, void *user)
+{
+    pad_probe *probe = user;
+    (void)host;
+    if (probe->write_fd >= 0 && close(probe->write_fd) == 0)
+        probe->write_fd = -1;
+}
+
+static void pad_should_not_run(kilix_game_host *host, void *user,
+                               const kittyin_gamepad_event *event)
+{
+    pad_probe *probe = user;
+    (void)host;
+    (void)event;
+    ++probe->unexpected;
+}
+
+static bool test_host_gamepads(void)
+{
+    kilix_game_host host;
+    kilix_game_host_options options;
+    kilix_game_host_callbacks callbacks = {0};
+    pad_probe probe = {0};
+    kilix_test_pty pty;
+
+    probe.write_fd = -1;
+    kilix_game_host_options_init(&options);
+    CHECK(!options.gamepads);
+    options.headless = true;
+    options.gamepads = true;
+    options.install_signals = false;
+    options.idle_sleep_ns = 0;
+    options.max_frames = 2u;
+    callbacks.gamepad = pad_should_not_run;
+    CHECK(kilix_game_host_run(&host, &options, &callbacks, &probe) ==
+          EXIT_SUCCESS);
+    CHECK(probe.unexpected == 0 && !host.gamepads_open);
+
+    CHECK(kilix_test_pty_open(&pty, 80u, 24u, 640u, 480u));
+    kilix_game_host_options_init(&options);
+    options.input_fd = pty.slave_fd;
+    options.output_fd = pty.slave_fd;
+    options.install_signals = false;
+    options.idle_sleep_ns = 0;
+    options.max_frames = 1u;
+    options.gamepads = true;
+    options.terminal.framebuffer.probe_graphics = false;
+    options.terminal.framebuffer.install_winch_handler = false;
+    options.terminal.framebuffer.transport = KITTYFB_TRANSPORT_INLINE;
+    options.terminal.framebuffer.min_width = 16u;
+    options.terminal.framebuffer.max_width = 16u;
+    options.terminal.framebuffer.min_height = 8u;
+    options.terminal.framebuffer.max_height = 8u;
+    options.terminal.keyboard.probe_timeout_ms = 0;
+    memset(&callbacks, 0, sizeof callbacks);
+    callbacks.start = pad_start;
+    callbacks.gamepad = pad_event;
+    callbacks.stop = pad_stop;
+    probe = (pad_probe){0};
+    probe.write_fd = -1;
+    CHECK(kilix_game_host_run(&host, &options, &callbacks, &probe) ==
+          EXIT_SUCCESS);
+    CHECK(probe.buttons == 2);
+    CHECK(probe.control[0] == 1u && probe.value[0] == 1);
+    CHECK(probe.control[1] == 4u && probe.value[1] == 0);
+    CHECK(!host.gamepads_open);
+    CHECK(probe.write_fd == -1);
+    kilix_test_pty_close(&pty);
+    return true;
+}
+
+static void constant_generator(float *dst, size_t frames, void *user)
+{
+    size_t index;
+    int *calls = user;
+    if (calls != NULL) ++*calls;
+    for (index = 0u; index < frames; ++index) dst[index] = 0.5f;
+}
+
+static bool test_audio_generator_bus(void)
+{
+    kilix_game_audio audio = {0};
+    kilix_game_audio_options options;
+    char error[160];
+    int16_t mixed[4] = {0};
+    int calls = 0;
+
+    kilix_game_audio_options_init(&options);
+    options.cue_count = 1u;
+    options.start_mixer = false;
+    CHECK(kilix_game_audio_init(&audio, &options, error, sizeof error));
+    CHECK(!kilix_game_audio_set_generator(
+        &audio, constant_generator, &calls, KILIX_GAME_AUDIO_BUS_MUSIC));
+    kilix_game_audio_shutdown(&audio);
+
+    kilix_game_audio_options_init(&options);
+    options.cue_count = 1u;
+    options.mixer.offline = true;
+    options.mixer.soft_clip = false;
+    options.mixer.sample_rate = 44100u;
+    options.require_mixer = true;
+    CHECK(kilix_game_audio_init(&audio, &options, error, sizeof error));
+    CHECK(kilix_game_audio_is_running(&audio));
+    CHECK(!kilix_game_audio_set_generator(
+        &audio, constant_generator, &calls, KILIX_GAME_AUDIO_BUS_COUNT));
+    CHECK(!kilix_game_audio_set_generator(NULL, constant_generator, &calls,
+                                         KILIX_GAME_AUDIO_BUS_MUSIC));
+    kilix_game_audio_set_bus(&audio, KILIX_GAME_AUDIO_BUS_MASTER, 0.5f);
+    kilix_game_audio_set_bus(&audio, KILIX_GAME_AUDIO_BUS_MUSIC, 0.5f);
+    CHECK(kilix_game_audio_set_generator(
+        &audio, constant_generator, &calls, KILIX_GAME_AUDIO_BUS_MUSIC));
+    pcmmix_mix_block(&audio.mixer, mixed, 4u);
+    CHECK(calls == 1);
+    /* 0.5 generator * 0.5 master * 0.5 music = 0.125 -> 4096. */
+    CHECK(mixed[0] == 4096 && mixed[3] == 4096);
+    kilix_game_audio_fade_bus(&audio, KILIX_GAME_AUDIO_BUS_MUSIC, 0.0f, 1.0f);
+    kilix_game_audio_update(&audio, 0.5f);
+    CHECK(kilix_game_audio_bus_gain(&audio, KILIX_GAME_AUDIO_BUS_MUSIC) >
+              0.24f &&
+          kilix_game_audio_bus_gain(&audio, KILIX_GAME_AUDIO_BUS_MUSIC) <
+              0.26f);
+    calls = 0;
+    pcmmix_mix_block(&audio.mixer, mixed, 4u);
+    CHECK(calls == 1);
+    /* 0.5 * 0.5 * 0.25 = 0.0625 -> 2048. The generator still runs. */
+    CHECK(mixed[0] == 2048 && mixed[3] == 2048);
+    kilix_game_audio_set_bus(&audio, KILIX_GAME_AUDIO_BUS_MUSIC, 0.0f);
+    calls = 0;
+    pcmmix_mix_block(&audio.mixer, mixed, 4u);
+    CHECK(calls == 1 && mixed[0] == 0 && mixed[3] == 0);
+    CHECK(kilix_game_audio_set_generator(
+        &audio, NULL, NULL, KILIX_GAME_AUDIO_BUS_MUSIC));
+    calls = 0;
+    pcmmix_mix_block(&audio.mixer, mixed, 4u);
+    CHECK(calls == 0 && mixed[0] == 0);
+    kilix_game_audio_shutdown(&audio);
+    return true;
+}
+
 int main(void)
 {
     if (!test_fixed_step() || !test_clock_validation_and_sleep() ||
@@ -1063,9 +1250,11 @@ int main(void)
         !test_pty_and_golden_helpers() ||
         !test_runtime_host_and_signals() ||
         !test_runtime_failure_paths() ||
+        !test_host_gamepads() ||
         !test_crash_signals() ||
         !test_data_root_from_executable() ||
         !test_audio_validation() ||
+        !test_audio_generator_bus() ||
         !test_audio_cli_and_golden() ||
         !test_policy_forward_and_helpers() ||
         !test_policy_full_width() ||

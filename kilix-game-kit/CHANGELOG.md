@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.1 - 2026-12-04
+
+- The runtime host can deliver gamepad events. Set `gamepads` on the host
+  options and a `gamepad` callback; the host polls the kernel joystick
+  interface and forwards each event. The option defaults to off, and it is
+  ignored when the host is headless, so existing games are unchanged.
+- `kilix_game_audio_set_generator()` places a live generator on a bus. The
+  mixer thread scales each block by the master gain times that bus, so a
+  synthesizer follows the sliders. Voices and scene music are unchanged.
+
 ## 0.7.0 - 2026-12-02
 
 - Add `kilix_game_collide2d`: continuous 2D collision for fast round bodies.

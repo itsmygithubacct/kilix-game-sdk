@@ -96,6 +96,14 @@ typedef struct kilix_game_audio {
     size_t loaded_variants;
     bool ready;
     bool mixer_started;
+    /* Private to kilix_game_audio_set_generator. The mixer thread reads the
+     * gain word atomically; it does not read the other fields while a
+     * generator is installed. */
+    pcmmix_generator_fn generator_fn;
+    void *generator_user;
+    uint32_t generator_gain_bits;
+    kilix_game_audio_bus generator_bus;
+    bool generator_set;
 } kilix_game_audio;
 
 void kilix_game_audio_options_init(kilix_game_audio_options *options);
@@ -134,6 +142,19 @@ void kilix_game_audio_update(kilix_game_audio *audio, float seconds);
  * active scene retargets its volume without restarting it. */
 bool kilix_game_audio_set_scene(kilix_game_audio *audio, uint32_t scene);
 void kilix_game_audio_stop_music(kilix_game_audio *audio, float fade_seconds);
+
+/* Install a live generator on a bus. Each block is scaled by the master gain
+ * times that bus's gain (master alone when bus is MASTER), read when the
+ * block is mixed, so a synthesizer follows the sliders without the game
+ * multiplying them itself. fn == NULL removes the generator. The callback
+ * runs on the mixer thread under the same restrictions as
+ * pcmmix_set_generator, and it is still called when the gain is zero so its
+ * own clock keeps moving. Replacing an installed generator can skip one
+ * block. Returns false when audio is not ready, the bus is not a bus, or
+ * the mixer is not running. */
+bool kilix_game_audio_set_generator(kilix_game_audio *audio,
+                                   pcmmix_generator_fn fn, void *user,
+                                   kilix_game_audio_bus bus);
 
 #ifdef __cplusplus
 }

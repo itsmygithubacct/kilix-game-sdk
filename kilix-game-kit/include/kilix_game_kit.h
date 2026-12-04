@@ -3,7 +3,7 @@
 
 #define KILIX_GAME_KIT_VERSION_MAJOR 0
 #define KILIX_GAME_KIT_VERSION_MINOR 7
-#define KILIX_GAME_KIT_VERSION_PATCH 0
+#define KILIX_GAME_KIT_VERSION_PATCH 1
 
 #include "kilix_game_loop.h"
 #include "kilix_game_runtime.h"

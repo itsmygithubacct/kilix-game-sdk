@@ -3,6 +3,7 @@
 
 #include "kilix_game_loop.h"
 #include "kitty_terminal_session.h"
+#include "kitty_input_posix.h"
 
 #include <signal.h>
 #include <stdbool.h>
@@ -58,6 +59,10 @@ typedef struct kilix_game_host_options {
     uint64_t max_frames;
     bool headless;
     bool install_signals;
+    /* Poll /dev/input/js* and deliver events through callbacks->gamepad.
+     * Ignored when headless, so a smoke run never reads a plugged-in pad.
+     * Default false: existing games keep their own polling, if they have any. */
+    bool gamepads;
 } kilix_game_host_options;
 
 typedef struct kilix_game_host_callbacks {
@@ -67,6 +72,8 @@ typedef struct kilix_game_host_callbacks {
     bool (*step)(kilix_game_host *host, void *user, double step_seconds);
     bool (*render)(kilix_game_host *host, void *user, double alpha);
     void (*stop)(kilix_game_host *host, void *user);
+    void (*gamepad)(kilix_game_host *host, void *user,
+                    const kittyin_gamepad_event *event);
 } kilix_game_host_callbacks;
 
 struct kilix_game_host {
@@ -79,6 +86,8 @@ struct kilix_game_host {
     bool terminal_started;
     bool running;
     bool stop_requested;
+    kittyin_gamepads gamepads;
+    bool gamepads_open;
 };
 
 void kilix_game_host_options_init(kilix_game_host_options *options);

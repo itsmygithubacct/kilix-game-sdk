@@ -114,7 +114,9 @@ runtime ownership.
 Games provide start, ordered-input-event, fixed-step, render, and stop
 callbacks. They retain full ownership of simulation and framebuffer content.
 `kilix_game_event_letter()` replaces the repeated case-insensitive shortcut
-helper in game entry points.
+helper in game entry points. Set `options.gamepads` and the `gamepad`
+callback to receive kernel joystick events from the same loop. The option
+defaults to off and does nothing in headless mode.
 
 ## Semantic audio
 
@@ -130,6 +132,8 @@ Music-scene tables map game-owned scene IDs to bank samples. Selecting a new
 scene uses `pcm-mixer`'s two-slot crossfade; selecting the current scene only
 retargets volume. A missing optional sink leaves a ready, silent runtime,
 while offline mode runs the exact mixer path in tests.
+`kilix_game_audio_set_generator()` installs a live synthesizer on a bus and
+scales each block by the master gain times that bus, including across fades.
 
 ## Policy networks
 
@@ -180,6 +184,14 @@ tolerance. PPM conversion is chunked, so artifact time scales with pixel work
 rather than one stdio call per pixel.
 
 ## Compatibility
+
+Game-kit 0.7.1 adds an optional `gamepads` host flag, a `gamepad` callback,
+and `kilix_game_audio_set_generator()`. The new fields sit at the end of
+`kilix_game_host_options`, `kilix_game_host_callbacks`, `kilix_game_host`, and
+`kilix_game_audio`. A caller that zeroes the record and sets fields by name
+keeps working, and both features stay off until asked for. The host and audio
+objects are larger, so a consumer rebuilds against one set of 0.7.1 headers
+and archive objects.
 
 Game-kit 0.7 adds `kilix_game_collide2d.h` and `kilix_game_scores.h`; all 0.6
 functions and layouts are unchanged.

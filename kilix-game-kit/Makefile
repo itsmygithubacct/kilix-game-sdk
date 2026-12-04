@@ -50,6 +50,7 @@ OBJECTS := \
 	$(BUILD_DIR)/kitty_framebuffer.o \
 	$(BUILD_DIR)/kitty_input.o \
 	$(BUILD_DIR)/kitty_input_posix.o \
+	$(BUILD_DIR)/kitty_input_pad.o \
 	$(BUILD_DIR)/kitty_keyboard.o \
 	$(BUILD_DIR)/kitty_keyboard_posix.o \
 	$(BUILD_DIR)/soft_raster.o \
@@ -105,6 +106,9 @@ $(BUILD_DIR)/kitty_input.o: $(KITTYIN_DIR)/src/kitty_input.c $(KITTYIN_DIR)/incl
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/kitty_input_posix.o: $(KITTYIN_DIR)/src/kitty_input_posix.c $(KITTYIN_DIR)/include/kitty_input_posix.h | $(BUILD_DIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/kitty_input_pad.o: $(KITTYIN_DIR)/src/kitty_input_pad.c $(KITTYIN_DIR)/include/kitty_input.h | $(BUILD_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/kitty_keyboard.o: $(KITTYKB_DIR)/src/kitty_keyboard.c $(KITTYKB_DIR)/include/kitty_keyboard.h | $(BUILD_DIR)

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Pin kitty-terminal-session that maps raw joystick numbers onto named
+  controls by device name, and compile that unit into the game-kit archive.
+
 ## 0.7.0 - 2026-12-02
 
 - Add `kilix_game_collide2d`: continuous 2D collision for fast round bodies.

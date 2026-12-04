@@ -939,6 +939,87 @@ static bool test_calendar(void)
     return true;
 }
 
+/* Width in screen pixels of the columns where two renders differ. */
+static int differing_columns(const sr_canvas *left, const sr_canvas *right)
+{
+    int x;
+    int y;
+    int first = -1;
+    int last = -1;
+    for (x = 0; x < left->w; ++x)
+        for (y = 0; y < left->h; ++y)
+            if (left->px[x + y * left->w] != right->px[x + y * right->w]) {
+                if (first < 0) first = x;
+                last = x;
+                break;
+            }
+    return first < 0 ? 0 : last - first + 1;
+}
+
+/* Render one dialogue line into a 320x240 logical frame fitted to a canvas
+ * of the given size, and report how many screen columns the line covers
+ * compared with an empty line. */
+static bool dialogue_line_columns(int canvas_width, int canvas_height,
+                                  const char *text, float *scale,
+                                  int *columns)
+{
+    static const char *const empty[] = {""};
+    const char *const line[] = {text};
+    ki_td_fit_spec spec;
+    ki_td_view view;
+    ki_td_soft_renderer with_text = {0};
+    ki_td_soft_renderer without_text = {0};
+    kilix_ui_style style;
+    CHECK(ki_td_fit_spec_init(&spec, 320, 240, canvas_width,
+                              canvas_height));
+    spec.scale_policy = KI_TD_SCALE_PIXEL_ART;
+    spec.integer_scale_threshold = 2.0f;
+    spec.minimum_scale = 0.5f;
+    CHECK(ki_td_view_fit(&view, &spec));
+    CHECK(ki_td_soft_renderer_init(&with_text, canvas_width, canvas_height));
+    CHECK(ki_td_soft_renderer_init(&without_text, canvas_width,
+                                   canvas_height));
+    kilix_ui_style_init(&style);
+    ki_td_soft_clear(&with_text, UINT32_C(0x080b12));
+    ki_td_soft_clear(&without_text, UINT32_C(0x080b12));
+    kilix_ui_draw_dialogue(&with_text, &view, (ki_td_rect){8, 150, 304, 80},
+                           &style, NULL, NULL, NULL, line, 1u, NULL);
+    kilix_ui_draw_dialogue(&without_text, &view,
+                           (ki_td_rect){8, 150, 304, 80}, &style, NULL, NULL,
+                           NULL, empty, 1u, NULL);
+    *scale = view.scale;
+    *columns = differing_columns(&with_text.canvas, &without_text.canvas);
+    ki_td_soft_renderer_destroy(&with_text);
+    ki_td_soft_renderer_destroy(&without_text);
+    return true;
+}
+
+static bool test_fractional_view_text_scale(void)
+{
+    static const char caption[] = "CAPTIONS AUTHORED FOR THIRTY-SIX COL";
+    static const char shorter[] = "CAPTIONS AUTHORED FOR THIRTY-SIX CO";
+    float scale = 0.0f;
+    int full = 0;
+    int clipped = 0;
+    int glyph = 0;
+    CHECK(sizeof caption - 1u == 36u);
+    /* 586x440 fits 320x240 at about 1.83: text must round down to 1x so
+     * a 36-glyph line fits the 304-unit box it was laid out for, and its
+     * last glyph still changes the frame. */
+    CHECK(dialogue_line_columns(586, 440, caption, &scale, &full));
+    CHECK(scale > 1.5f && scale < 2.0f);
+    CHECK(dialogue_line_columns(586, 440, shorter, &scale, &clipped));
+    CHECK(full > clipped);
+    CHECK(full <= (int)(304.0f * scale));
+    CHECK(dialogue_line_columns(586, 440, "M", &scale, &glyph));
+    CHECK(glyph > 0 && glyph <= SR_FONT_W);
+    /* An exact integer fit keeps its integer text scale. */
+    CHECK(dialogue_line_columns(640, 480, "M", &scale, &glyph));
+    CHECK(fabsf(scale - 2.0f) < 0.01f);
+    CHECK(glyph > SR_FONT_W && glyph <= 2 * SR_FONT_W);
+    return true;
+}
+
 int main(void)
 {
     static const struct test_case {
@@ -957,7 +1038,8 @@ int main(void)
         {"prompt truncation", test_prompt_truncation},
         {"randomized render safety", test_randomized_render_safety},
         {"list hit agrees with draw", test_list_hit_agrees_with_draw},
-        {"calendar widget", test_calendar}
+        {"calendar widget", test_calendar},
+        {"fractional view text scale", test_fractional_view_text_scale}
     };
     size_t index;
     size_t failures = 0u;

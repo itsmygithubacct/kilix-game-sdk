@@ -5,6 +5,7 @@
 #include <limits.h>
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 static bool renderer_is_ready(const ki_td_soft_renderer *renderer)
 {
@@ -1201,6 +1202,8 @@ void ki_td_soft_rgba_nearest(ki_td_soft_renderer *renderer,
     if (right <= left || bottom <= top) return;
     for (int start = left; start < right;) {
         int count = right - start > CHUNK ? CHUNK : right - start;
+        int previous_sy = -1;
+        bool previous_opaque = false;
         for (int i = 0; i < count; ++i) {
             double logical = floor(((double)start + i - ox) / view->scale);
             if (logical >= width) logical = width - 1;
@@ -1210,11 +1213,22 @@ void ki_td_soft_rgba_nearest(ki_td_soft_renderer *renderer,
             double logical = floor(((double)py - oy) / view->scale);
             if (logical >= height) logical = height - 1;
             int sy = (int)(logical * image->height / height);
-            const uint8_t *row = image->pixels + (size_t)sy * image->stride;
             uint32_t *out = canvas->px + (size_t)py * (size_t)canvas->w + (size_t)start;
+            /* Upscaled plates repeat a source row. An opaque row is copied
+             * instead of resampled. The first row of a chunk never copies:
+             * previous_sy starts at -1, so py-1 stays inside the clip. */
+            if (sy == previous_sy && previous_opaque) {
+                memcpy(out, out - canvas->w, (size_t)count * sizeof *out);
+                continue;
+            }
+            const uint8_t *row = image->pixels + (size_t)sy * image->stride;
+            bool opaque = opacity == 1.0f;
             for (int i = 0; i < count; ++i) {
                 const uint8_t *pixel = row + (size_t)columns[i] * 4u;
-                if (pixel[3] == 0u) continue;
+                if (pixel[3] == 0u) {
+                    opaque = false;
+                    continue;
+                }
                 uint32_t rgb = UINT32_C(0xff000000) | (uint32_t)pixel[0] << 16 |
                     (uint32_t)pixel[1] << 8 | pixel[2];
                 if (pixel[3] == 255u && opacity == 1.0f) out[i] = rgb;
@@ -1225,8 +1239,11 @@ void ki_td_soft_rgba_nearest(ki_td_soft_renderer *renderer,
                     uint32_t rb = ((rgb & mask) * a + (out[i] & mask) * inv) >> 8;
                     uint32_t ag = (((rgb >> 8) & mask) * a + ((out[i] >> 8) & mask) * inv) >> 8;
                     out[i] = (rb & mask) | ((ag & mask) << 8);
+                    opaque = false;
                 }
             }
+            previous_sy = sy;
+            previous_opaque = opaque;
         }
         start += count;
     }

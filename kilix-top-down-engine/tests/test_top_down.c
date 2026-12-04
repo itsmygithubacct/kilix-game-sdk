@@ -863,6 +863,28 @@ static void test_nearest_opacity(void)
     ki_td_soft_renderer_destroy(&renderer);
 }
 
+static void test_nearest_repeated_row(void)
+{
+    ki_td_soft_renderer renderer = {0};
+    ki_td_view view = {0};
+    uint8_t pixel[] = {10, 20, 30, 128};
+    ki_td_rgba8 image = ki_td_rgba8_make(pixel, 1, 1);
+    EXPECT(ki_td_soft_renderer_init(&renderer, 4, 4));
+    view.scale = 2.0f;
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x)
+            renderer.canvas.px[y * 4 + x] =
+                y == 0 ? UINT32_C(0xff000000) : UINT32_C(0xffffffff);
+    ki_td_soft_rgba_nearest(&renderer, &view, 0.0f, 0.0f,
+                            &image, 1, 1, 1.0f);
+    /* Two screen rows sample the one translucent source row. Each blends
+     * with its own destination, so a copied row would make them match. */
+    EXPECT(renderer.canvas.px[0] != renderer.canvas.px[4]);
+    EXPECT(renderer.canvas.px[0] != UINT32_C(0xff000000));
+    EXPECT(renderer.canvas.px[4] != UINT32_C(0xffffffff));
+    ki_td_soft_renderer_destroy(&renderer);
+}
+
 int main(void)
 {
     static const struct {
@@ -871,6 +893,7 @@ int main(void)
     } tests[] = {
         {"fixed-step motion", test_motion},
         {"nearest opacity", test_nearest_opacity},
+        {"nearest repeated row", test_nearest_repeated_row},
         {"fit and transform", test_fit_and_transform},
         {"deterministic shake", test_shake},
         {"extreme numeric inputs", test_extreme_numeric_inputs},

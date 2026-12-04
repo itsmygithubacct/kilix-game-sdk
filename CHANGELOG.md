@@ -1,5 +1,10 @@
 # SDK changelog
 
+## Unreleased
+
+- Game-kit compiles kitty-input's device-name joystick layout and pins the
+  terminal session that provides it. See the game-kit changelog.
+
 ## v0.7.1 — 2026-12-04
 
 - Game-kit 0.7.1 can deliver host gamepad events, off unless a game asks, and

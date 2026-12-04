@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Pin kitty-terminal-session that maps raw joystick numbers onto named
+  controls by device name, and compile that unit into the game-kit archive.
+
 ## 0.7.1 - 2026-12-04
 
 - The runtime host can deliver gamepad events. Set `gamepads` on the host

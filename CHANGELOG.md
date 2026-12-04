@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The top-down engine adds `ki_td_steer`, which approaches a digital
+  eight-way target velocity by a limited step. Existing motion calls are
+  unchanged.
 - Game-kit compiles kitty-input's device-name joystick layout and pins the
   terminal session that provides it. See the game-kit changelog.
 

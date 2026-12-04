@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add `ki_td_steer`: a digital eight-way velocity approaches its target by
+  at most `max_delta` per step, and a zero input brakes to rest. Diagonal
+  targets share the same speed as the cardinals. Existing motion functions
+  are unchanged.
+
 ## 0.3.3 - 2026-08-11
 
 - Add `ki_td_soft_rgba_backdrop`, a full-canvas blit that samples per screen

@@ -275,7 +275,10 @@ static int text_scale(const ki_td_view *view, const kilix_ui_style *style)
     int style_scale = style->font_scale;
     if (view->scale >= (float)KILIX_UI_MAX_TEXT_SCALE)
         return KILIX_UI_MAX_TEXT_SCALE;
-    view_scale = (int)floorf(view->scale + 0.5f);
+    /* Never draw glyphs larger than the logical layout they were measured
+       for: a fractional view rounds down. The small epsilon keeps exact
+       integer fits (2.0f computed as 1.9999f) on their integer scale. */
+    view_scale = (int)floorf(view->scale + 0.001f);
     if (view_scale < 1) view_scale = 1;
     if (style_scale > KILIX_UI_MAX_TEXT_SCALE / view_scale)
         style_scale = KILIX_UI_MAX_TEXT_SCALE / view_scale;

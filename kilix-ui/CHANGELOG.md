@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Round a fractional view scale down, not to the nearest integer, when
+  choosing the text scale. Between 1.5x and 2x glyphs were drawn at 2x,
+  wider than the logical layout they were measured for, so a 36-glyph
+  caption no longer fitted its 304-unit box. Exact integer fits keep their
+  integer scale. New suite: fractional view text scale.
+
 ## 0.4.1 — 2026-10-21
 
 - Place calendar day numbers through the view like every other draw. They

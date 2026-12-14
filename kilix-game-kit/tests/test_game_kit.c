@@ -193,25 +193,35 @@ static bool test_runtime_host_and_signals(void)
     return true;
 }
 
+static bool same_signal_handler(const struct sigaction *first,
+                                const struct sigaction *second)
+{
+    if ((first->sa_flags & SA_SIGINFO) != (second->sa_flags & SA_SIGINFO))
+        return false;
+    if ((first->sa_flags & SA_SIGINFO) != 0)
+        return first->sa_sigaction == second->sa_sigaction;
+    return first->sa_handler == second->sa_handler;
+}
+
 static bool test_crash_signals(void)
 {
     kilix_game_signal_scope signals;
+    struct sigaction previous;
     struct sigaction current;
     pid_t child;
     int child_status = 0;
 
     /* Installing the scope must claim the crash-class signals and restoring
      * it must hand back the previous dispositions. */
-    CHECK(sigaction(SIGSEGV, NULL, &current) == 0 &&
-          current.sa_handler == SIG_DFL);
+    CHECK(sigaction(SIGSEGV, NULL, &previous) == 0);
     CHECK(kilix_game_signals_install(&signals));
     CHECK(sigaction(SIGSEGV, NULL, &current) == 0 &&
-          current.sa_handler != SIG_DFL);
+          !same_signal_handler(&current, &previous));
     CHECK(sigaction(SIGFPE, NULL, &current) == 0 &&
           current.sa_handler != SIG_DFL);
     kilix_game_signals_restore(&signals);
     CHECK(sigaction(SIGSEGV, NULL, &current) == 0 &&
-          current.sa_handler == SIG_DFL);
+          same_signal_handler(&current, &previous));
 
     /* The handler must re-raise with the default disposition, so a crashing
      * process still dies with the original signal. No terminal is registered

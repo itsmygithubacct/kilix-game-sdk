@@ -14,7 +14,7 @@ make -C "$root" --no-print-directory BUILD_DIR="$build" \
 
 for file in \
     kilix_game_kit.h kilix_game_loop.h kilix_game_runtime.h \
-    kilix_game_audio.h kilix_game_test.h kitty_terminal_session.h \
+    kilix_game_audio.h kilix_game_test.h kilix_game_wayland.h kitty_terminal_session.h \
     kitty_framebuffer.h kitty_input.h kitty_input_posix.h \
     kitty_keyboard.h kitty_keyboard_posix.h soft_raster.h pcm_mixer.h \
     pcmmix_bank.h kilix_state.h kilix_state_codec.h

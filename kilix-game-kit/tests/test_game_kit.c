@@ -171,6 +171,7 @@ typedef struct host_probe {
     bool fail_step;
     bool fail_render;
     bool raise_term;
+    kilix_game_render_schedule *request_next;
 } host_probe;
 
 static bool host_start(kilix_game_host *host, void *user)
@@ -194,6 +195,10 @@ static bool host_render(kilix_game_host *host, void *user, double alpha)
     host_probe *probe = user;
     CHECK(alpha >= 0.0 && alpha < 1.0);
     ++probe->renders;
+    if (probe->request_next && probe->renders == 1) {
+        CHECK(!probe->request_next->redraw_requested);
+        probe->request_next->redraw_requested = true;
+    }
     if (probe->raise_term && probe->renders == 1) CHECK(raise(SIGTERM) == 0);
     if (probe->fail_render) return false;
     if (probe->renders == 2) kilix_game_host_request_stop(host);
@@ -249,6 +254,55 @@ static bool test_runtime_host_and_signals(void)
     CHECK(probe.starts == 1 && probe.renders == 2 && probe.stops == 1);
     CHECK(host.frame_count == 2u && !host.running && !host.terminal_started);
     CHECK(host.suspension_count == 0u);
+    return true;
+}
+
+static bool test_render_pacing(void)
+{
+    kilix_game_host host;
+    kilix_game_host_options options;
+    kilix_game_host_callbacks callbacks = {0};
+    kilix_game_render_schedule schedule = {0};
+    host_probe probe = {0};
+    kilix_game_host_options_init(&options);
+    options.headless = true;
+    options.install_signals = false;
+    options.clock.step_ns = 1;
+    options.idle_sleep_ns = 1000;
+    options.max_frames = 8u;
+    callbacks.start = host_start;
+    callbacks.step = host_step;
+    callbacks.render = host_render;
+    callbacks.stop = host_stop;
+
+    /* Avoid timing thresholds. Even a maximal interval must not wrap
+     * into the past, starve simulation or defeat the loop limit. */
+    schedule.render_interval_ns = INT64_MAX;
+    CHECK(kilix_game_host_run_paced(&host, &options, &callbacks, &probe,
+                                    &schedule) == EXIT_SUCCESS);
+    CHECK(host.frame_count == 8u && probe.renders == 1 && probe.steps > 0);
+    CHECK(probe.starts == 1 && probe.stops == 1);
+
+    probe = (host_probe){0};
+    schedule.redraw_requested = true;
+    probe.request_next = &schedule;
+    CHECK(kilix_game_host_run_paced(&host, &options, &callbacks, &probe,
+                                    &schedule) == EXIT_SUCCESS);
+    CHECK(host.frame_count == 2u && probe.renders == 2 && probe.stops == 1);
+    CHECK(!schedule.redraw_requested);
+
+    probe = (host_probe){0};
+    schedule.render_interval_ns = 0;
+    CHECK(kilix_game_host_run_paced(&host, &options, &callbacks, &probe,
+                                    &schedule) == EXIT_SUCCESS);
+    CHECK(host.frame_count == 2u && probe.renders == 2 && probe.stops == 1);
+
+    probe = (host_probe){0};
+    schedule.render_interval_ns = -1;
+    CHECK(kilix_game_host_run_paced(&host, &options, &callbacks, &probe,
+                                    &schedule) == EXIT_FAILURE);
+    CHECK(probe.starts == 0 && probe.renders == 0 && probe.stops == 0);
+    CHECK(host.frame_count == 2u);
     return true;
 }
 
@@ -1062,6 +1116,7 @@ int main(void)
         !test_state_codec_embedding() ||
         !test_pty_and_golden_helpers() ||
         !test_runtime_host_and_signals() ||
+        !test_render_pacing() ||
         !test_runtime_failure_paths() ||
         !test_crash_signals() ||
         !test_data_root_from_executable() ||

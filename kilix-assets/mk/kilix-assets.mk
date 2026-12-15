@@ -4,7 +4,8 @@ KILIX_ASSETS_DEFAULT_GOAL_BEFORE_INCLUDE := $(.DEFAULT_GOAL)
 
 KILIX_ASSETS_DIR ?= third_party/kilix-assets
 KILIX_ASSETS_ROOT := $(abspath $(KILIX_ASSETS_DIR))
-KILIX_ASSETS_BUILD_DIR ?= $(KILIX_ASSETS_ROOT)/build
+# Consumers of a shared SDK can have different compilers or flags.
+KILIX_ASSETS_BUILD_DIR ?= $(CURDIR)/build/kilix-assets
 KILIX_ASSETS_LIB := $(KILIX_ASSETS_BUILD_DIR)/libkilix-assets.a
 KILIX_ASSETS_CPPFLAGS := -I$(KILIX_ASSETS_ROOT)/include
 KILIX_ASSETS_LDLIBS := -lz

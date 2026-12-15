@@ -8,3 +8,7 @@ include $(FRAGMENT)
 
 consumer-default:
 	test "$(.DEFAULT_GOAL)" = "consumer-default"
+ifdef EXPECT_ASSETS_DIR
+	test "$(KILIX_ASSETS_BUILD_DIR)" = "$(EXPECT_ASSETS_DIR)"
+	test "$(KILIX_ASSETS_LIB)" = "$(EXPECT_ASSETS_DIR)/libkilix-assets.a"
+endif

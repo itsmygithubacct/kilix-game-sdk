@@ -23,7 +23,12 @@ test: check-submodules
 	$(MAKE) -f tests/test_fragment_default_goal.mk \
 		FRAGMENT=kilix-game-kit/mk/game-kit.mk consumer-default
 	$(MAKE) -f tests/test_fragment_default_goal.mk \
-		FRAGMENT=kilix-assets/mk/kilix-assets.mk consumer-default
+		FRAGMENT=kilix-assets/mk/kilix-assets.mk \
+		EXPECT_ASSETS_DIR=$(CURDIR)/build/kilix-assets consumer-default
+	$(MAKE) -f tests/test_fragment_default_goal.mk \
+		FRAGMENT=kilix-assets/mk/kilix-assets.mk \
+		KILIX_ASSETS_BUILD_DIR=$(CURDIR)/build/custom \
+		EXPECT_ASSETS_DIR=$(CURDIR)/build/custom consumer-default
 	$(MAKE) -f tests/test_fragment_default_goal.mk \
 		FRAGMENT=kilix-story/mk/kilix-story.mk consumer-default
 	$(MAKE) -f tests/test_fragment_default_goal.mk \

@@ -38,6 +38,13 @@ rules:
 Runtime dependencies are C11 and zlib. The library has no renderer, terminal,
 gameplay, or content-installer dependency.
 
+The `mk/kilix-assets.mk` fragment puts its library and object files in
+`build/kilix-assets` under the consuming project. Two games sharing the same
+SDK can build with different flags at the same time. Set
+`KILIX_ASSETS_BUILD_DIR` to an absolute path before including the fragment
+to give an alternate build its own output directory. A standalone build
+inside `kilix-assets` still uses `build`.
+
 ## Runtime ownership
 
 Images and manifests must be zero-initialized before their first load and

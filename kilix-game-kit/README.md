@@ -116,6 +116,26 @@ callbacks. They retain full ownership of simulation and framebuffer content.
 `kilix_game_event_letter()` replaces the repeated case-insensitive shortcut
 helper in game entry points.
 
+For a lower presentation rate, pass a per-run schedule to
+`kilix_game_host_run_paced`. A 30 Hz presentation can share the default
+60 Hz simulation and keep draining terminal events between renders.
+
+```c
+kilix_game_render_schedule schedule = {
+    .render_interval_ns = KILIX_GAME_NANOSECONDS_PER_SECOND / 30
+};
+int result = kilix_game_host_run_paced(&host, &options, &callbacks,
+                                       &game, &schedule);
+```
+
+Share that schedule with the callbacks and set `schedule.redraw_requested`
+on the host thread for an immediate update, for example after focus returns.
+The interval is read at startup. The first frame and resume bypass it. The
+request is cleared before rendering, so the renderer can ask for the next
+frame. A negative interval fails before startup, and zero keeps the ordinary
+host behavior. `max_frames` still counts loop iterations. Games retain their
+own damage tracking and can skip presenting an unchanged scene.
+
 ## Semantic audio
 
 `kilix_game_audio` resolves required or optional WAV cue tables from an

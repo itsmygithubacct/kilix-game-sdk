@@ -194,13 +194,23 @@ int kilix_game_host_run(kilix_game_host *host,
                         const kilix_game_host_callbacks *callbacks,
                         void *user)
 {
+    return kilix_game_host_run_paced(host, options, callbacks, user, NULL);
+}
+
+int kilix_game_host_run_paced(kilix_game_host *host,
+                              const kilix_game_host_options *options,
+                              const kilix_game_host_callbacks *callbacks,
+                              void *user, kilix_game_render_schedule *schedule)
+{
+    const int64_t interval = schedule ? schedule->render_interval_ns : 0;
+    int64_t last_render = -1;
     kilix_game_host_options defaults;
     const kilix_game_host_options *selected = options;
     kilix_game_clock validated_clock;
     bool callback_started = false;
     bool failed = false;
     int64_t now;
-    if (!host || !callbacks) return EXIT_FAILURE;
+    if (!host || !callbacks || interval < 0) return EXIT_FAILURE;
     if (!selected) {
         kilix_game_host_options_init(&defaults);
         selected = &defaults;
@@ -253,6 +263,7 @@ int kilix_game_host_run(kilix_game_host *host,
                 break;
             }
             ++host->suspension_count;
+            last_render = -1;
             if (!selected->headless) {
                 if (kittyts_start(
                         &host->terminal, selected->input_fd,
@@ -301,9 +312,15 @@ int kilix_game_host_run(kilix_game_host *host,
         }
         if (failed) break;
         if (callbacks->render &&
-            !callbacks->render(host, user, frame.alpha)) {
-            failed = true;
-            break;
+            (last_render < 0 || now < last_render ||
+             now - last_render >= interval ||
+             (schedule && schedule->redraw_requested))) {
+            if (schedule) schedule->redraw_requested = false;
+            last_render = now;
+            if (!callbacks->render(host, user, frame.alpha)) {
+                failed = true;
+                break;
+            }
         }
         ++host->frame_count;
         if (selected->max_frames != 0u &&

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add optional render intervals and redraw requests to the fixed-step host.
+  Existing callback and options layouts are unchanged.
+
 ## 0.7.0 - 2026-12-02
 
 - Add `kilix_game_collide2d`: continuous 2D collision for fast round bodies.

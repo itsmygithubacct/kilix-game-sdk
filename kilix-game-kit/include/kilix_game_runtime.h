@@ -90,6 +90,22 @@ int kilix_game_host_run(kilix_game_host *host,
                         const kilix_game_host_options *options,
                         const kilix_game_host_callbacks *callbacks,
                         void *user);
+
+/* Optional per-run render pacing. Zero initializes the original behavior.
+ * The interval limits render callbacks only. Input, fixed steps and the
+ * frame_count / max_frames loop limits keep their normal cadence. Set
+ * redraw_requested on the host thread to bypass the limit once. The host
+ * consumes it before calling render so a new request survives that call.
+ * The first frame and the first frame after resume are always due. */
+typedef struct kilix_game_render_schedule {
+    int64_t render_interval_ns;
+    bool redraw_requested;
+} kilix_game_render_schedule;
+
+int kilix_game_host_run_paced(kilix_game_host *host,
+                              const kilix_game_host_options *options,
+                              const kilix_game_host_callbacks *callbacks,
+                              void *user, kilix_game_render_schedule *schedule);
 void kilix_game_host_request_stop(kilix_game_host *host);
 kittyts_session *kilix_game_host_terminal(kilix_game_host *host);
 

@@ -148,7 +148,16 @@ $(BENCHMARK_BIN): benchmarks/benchmark_game_kit.c $(LIB) $(TEST_LIB) | $(BUILD_D
 
 PYTHON ?= python3
 
-test: $(TEST_BIN) test-make-fragment test-policy-tool
+# The portable library and test suite do not need Wayland.
+.PHONY: test-wayland-size
+test-wayland-size: | $(BUILD_DIR)
+	@if pkg-config --exists wayland-client 2>/dev/null; then \
+		$(CC) $(CPPFLAGS) $(CFLAGS) $$(pkg-config --cflags wayland-client) \
+			tests/test_wayland_size.c $(LDFLAGS) $$(pkg-config --libs wayland-client) \
+			-o $(BUILD_DIR)/test-wayland-size && $(BUILD_DIR)/test-wayland-size; \
+	else echo "Wayland headers unavailable, skipping native sizing test"; fi
+
+test: $(TEST_BIN) test-make-fragment test-policy-tool test-wayland-size
 	$(TEST_BIN)
 	tools/check-submodules.sh
 
@@ -197,7 +206,7 @@ install: all
 	$(INSTALL) -d $(DESTDIR)$(PREFIX)/include $(DESTDIR)$(PREFIX)/lib
 	$(INSTALL) -m 0644 include/kilix_game_kit.h include/kilix_game_loop.h \
 		include/kilix_game_runtime.h include/kilix_game_audio.h \
-		include/kilix_game_policy.h include/kilix_game_test.h \
+		include/kilix_game_policy.h include/kilix_game_test.h include/kilix_game_wayland.h \
 		include/kilix_game_collide2d.h include/kilix_game_scores.h \
 		$(KITTYTS_DIR)/include/kitty_terminal_session.h \
 		$(KITTYFB_DIR)/include/kitty_framebuffer.h \
